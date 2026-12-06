@@ -2,7 +2,9 @@
 
 **GraphChain Steel** — *Steel supply chain resilience through real-time graph risk scoring and safety-stock ROI management.*
 
-An end-to-end supply chain digital twin combining **geospatial network modeling**, **Graph Attention Networks (GAT)**, **real-time event streaming**, **Neon Lakebase Postgres**, and a **Next.js executive dashboard** to quantify 72-hour disruption risk, moisture-driven fuel penalties, and `+5`-day safety-stock buffer ROI across the global steel value chain.
+## Description
+
+GraphChain Steel is an end-to-end supply chain digital twin combining **geospatial network modeling**, **Graph Attention Networks (GAT)**, **real-time event streaming**, **Neon Lakebase Postgres**, and a **Next.js executive dashboard** to quantify 72-hour disruption risk, moisture-driven fuel penalties, and `+5`-day safety-stock buffer ROI across the global steel value chain.
 
 ---
 

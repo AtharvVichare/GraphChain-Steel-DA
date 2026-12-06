@@ -1,5 +1,6 @@
 {
   "name": "graphchain-steel",
+  "description": "Steel supply chain resilience through real-time graph risk scoring and safety-stock ROI management.",
   "private": true,
   "scripts": {
     "dev": "next dev",

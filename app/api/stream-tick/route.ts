@@ -10,7 +10,31 @@ function authorize(req: NextRequest): boolean {
   const secret = process.env.CRON_SECRET;
   if (!secret) return true;
   const authHeader = req.headers.get("authorization");
-  return authHeader === `Bearer ${secret}`;
+  const querySecret = req.nextUrl.searchParams.get("secret");
+  return authHeader === `Bearer ${secret}` || querySecret === secret;
+}
+
+async function publishToQStash(payload: Record<string, unknown>): Promise<boolean> {
+  const token = process.env.QSTASH_TOKEN;
+  const targetUrl =
+    process.env.QSTASH_TARGET_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}/api/dashboard` : "");
+  if (!token || !targetUrl) return false;
+
+  const baseUrl = (process.env.QSTASH_URL || "https://qstash.upstash.io").replace(/\/+$/, "");
+  try {
+    const res = await fetch(`${baseUrl}/v2/publish/${encodeURIComponent(targetUrl)}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 async function handleStreamTick(req: NextRequest) {
@@ -33,6 +57,9 @@ async function handleStreamTick(req: NextRequest) {
     }
 
     const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
+    const shockParam = req.nextUrl.searchParams.get("shock");
+    const isShock = shockParam === "1" || shockParam === "true" || Boolean(body.shock);
+
     const target =
       (body.uid && plants.find((p) => p.uid === body.uid)) ||
       plants[Math.floor(Math.random() * plants.length)];
@@ -40,10 +67,21 @@ async function handleStreamTick(req: NextRequest) {
     const simDay = Number.isFinite(Number(body.sim_day))
       ? Number(body.sim_day)
       : Math.floor(Math.random() * 365) + 1;
-    const isMonsoon = simDay >= 150 && simDay <= 270;
-    const delayDays = Number((Math.random() * 4.2 + (isMonsoon ? 1.5 : 0.2)).toFixed(2));
-    const moisturePct = Number((5.0 + Math.random() * 4.5 + (isMonsoon ? 2.2 : 0)).toFixed(2));
-    const bufferDays = Number((3.0 + Math.random() * 6.0).toFixed(2));
+    const isMonsoon = isShock || (simDay >= 150 && simDay <= 270);
+
+    let delayDays = Math.random() * 4.0 + (isMonsoon ? 1.5 : 0.2);
+    let moisturePct = 5.0 + Math.random() * 4.5 + (isMonsoon ? 2.2 : 0.0);
+    let bufferDays = 3.0 + Math.random() * 6.0;
+
+    if (isShock) {
+      delayDays += 4.5;
+      moisturePct += 2.5;
+      bufferDays = Math.max(0.5, bufferDays - 2.5);
+    }
+
+    delayDays = Number(delayDays.toFixed(2));
+    moisturePct = Number(moisturePct.toFixed(2));
+    bufferDays = Number(bufferDays.toFixed(2));
 
     const rawRisk = 0.05 + delayDays * 0.045 + Math.max(0, moisturePct - 7.0) * 0.02 - bufferDays * 0.008;
     const baseProb = Number(Math.min(0.95, Math.max(0.02, rawRisk)).toFixed(4));
@@ -67,7 +105,7 @@ async function handleStreamTick(req: NextRequest) {
         ${isMonsoon}, ${delayDays}, ${moisturePct}, ${bufferDays},
         ${baseProb}, ${fuelPenalty}, ${marginAtRisk}
       )
-      RETURNING id, event_ts, uid, sim_day, pred_disruption_prob_72h, margin_at_risk_cr
+      RETURNING id, event_ts, uid, sim_day, pred_disruption_prob_72h, pred_fuel_penalty_kg_t, margin_at_risk_cr
     `;
 
     const [roiRow] = await sql`
@@ -81,7 +119,20 @@ async function handleStreamTick(req: NextRequest) {
       RETURNING id, protected_margin_cr, holding_cost_cr, net_roi_cr
     `;
 
-    return NextResponse.json({ status: "ok", risk: riskRow, roi: roiRow });
+    const qstashPublished = await publishToQStash({
+      event: "steel.telemetry.scored",
+      shock: isShock,
+      risk: riskRow,
+      roi: roiRow,
+    });
+
+    return NextResponse.json({
+      status: "ok",
+      shock_injected: isShock,
+      qstash_published: qstashPublished,
+      risk: riskRow,
+      roi: roiRow,
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown stream-tick error";
     return NextResponse.json({ error: message }, { status: 500 });

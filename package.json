@@ -1,5 +1,5 @@
 {
-  "name": "global-steel-supply-chain-twin",
+  "name": "graphchain-steel",
   "private": true,
   "scripts": {
     "dev": "next dev",

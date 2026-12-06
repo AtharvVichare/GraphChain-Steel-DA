@@ -64,47 +64,53 @@ async function main() {
     const nodesPath = path.resolve(process.cwd(), "data", "processed", "graph_nodes_phase2.csv");
     const rows = readCsv(nodesPath);
 
-    const upsertSql = `
-      INSERT INTO dim_plants (
-        uid, city, state, country, iso3, region, latitude, longitude,
-        plant_type, process_family, supply_chain_tier, capacity_mtpa,
-        hourly_margin_cr, is_focal_network, pagerank_score,
-        betweenness_score, key_raw_materials
-      ) VALUES (
-        $1, $2, $3, $4, $5, $6, $7, $8,
-        $9, $10, $11, $12, $13, $14, $15, $16, $17
-      )
-      ON CONFLICT (uid) DO UPDATE SET
-        capacity_mtpa = EXCLUDED.capacity_mtpa,
-        hourly_margin_cr = EXCLUDED.hourly_margin_cr,
-        is_focal_network = EXCLUDED.is_focal_network,
-        pagerank_score = EXCLUDED.pagerank_score,
-        betweenness_score = EXCLUDED.betweenness_score,
-        key_raw_materials = EXCLUDED.key_raw_materials;
-    `;
-
+    const batchSize = 250;
     await client.query("BEGIN");
-    for (const r of rows) {
-      const isFocal = String(r.is_focal_network).toLowerCase() === "true";
-      await client.query(upsertSql, [
-        r.uid,
-        r.city || "",
-        r.state || "",
-        r.country || "",
-        r.iso3 || "",
-        r.region || "",
-        Number.parseFloat(r.latitude) || 0,
-        Number.parseFloat(r.longitude) || 0,
-        r.plant_type || "",
-        r.process_family || "",
-        r.supply_chain_tier || "",
-        Number.parseFloat(r.capacity_mtpa) || 0,
-        Number.parseFloat(r.hourly_margin_cr) || 0,
-        isFocal,
-        Number.parseFloat(r.pagerank_score) || 0,
-        Number.parseFloat(r.betweenness_score) || 0,
-        r.key_raw_materials || "",
-      ]);
+    for (let start = 0; start < rows.length; start += batchSize) {
+      const chunk = rows.slice(start, start + batchSize);
+      const values = [];
+      const placeholders = chunk.map((r, idx) => {
+        const base = idx * 17;
+        const isFocal = String(r.is_focal_network).toLowerCase() === "true";
+        values.push(
+          r.uid,
+          r.city || "",
+          r.state || "",
+          r.country || "",
+          r.iso3 || "",
+          r.region || "",
+          Number.parseFloat(r.latitude) || 0,
+          Number.parseFloat(r.longitude) || 0,
+          r.plant_type || "",
+          r.process_family || "",
+          r.supply_chain_tier || "",
+          Number.parseFloat(r.capacity_mtpa) || 0,
+          Number.parseFloat(r.hourly_margin_cr) || 0,
+          isFocal,
+          Number.parseFloat(r.pagerank_score) || 0,
+          Number.parseFloat(r.betweenness_score) || 0,
+          r.key_raw_materials || "",
+        );
+        const cols = Array.from({ length: 17 }, (_, c) => `$${base + c + 1}`);
+        return `(${cols.join(", ")})`;
+      });
+
+      const batchSql = `
+        INSERT INTO dim_plants (
+          uid, city, state, country, iso3, region, latitude, longitude,
+          plant_type, process_family, supply_chain_tier, capacity_mtpa,
+          hourly_margin_cr, is_focal_network, pagerank_score,
+          betweenness_score, key_raw_materials
+        ) VALUES ${placeholders.join(", ")}
+        ON CONFLICT (uid) DO UPDATE SET
+          capacity_mtpa = EXCLUDED.capacity_mtpa,
+          hourly_margin_cr = EXCLUDED.hourly_margin_cr,
+          is_focal_network = EXCLUDED.is_focal_network,
+          pagerank_score = EXCLUDED.pagerank_score,
+          betweenness_score = EXCLUDED.betweenness_score,
+          key_raw_materials = EXCLUDED.key_raw_materials;
+      `;
+      await client.query(batchSql, values);
     }
     await client.query("COMMIT");
 

@@ -1,4 +1,12 @@
 {
+  "name": "global-steel-supply-chain-twin",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "seed:neon": "node scripts/seed_neon.mjs"
+  },
   "dependencies": {
     "@neon/config": "^1.14.17",
     "@neon/env": "^2.1.20",

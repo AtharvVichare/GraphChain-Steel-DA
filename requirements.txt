@@ -1,0 +1,13 @@
+pandas
+openpyxl
+numpy
+matplotlib
+seaborn
+networkx
+geopandas
+geodatasets
+plotly
+confluent-kafka
+psycopg2-binary
+psycopg2
+torch

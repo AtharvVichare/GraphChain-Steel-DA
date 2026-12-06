@@ -114,7 +114,7 @@ function TrendLineChart({ series }: { series: EventRow[] }) {
 export default function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
-  const [mapView, setMapView] = useState<"global" | "india" | "interactive_global" | "interactive_india">("global");
+  const [mapView, setMapView] = useState<"interactive_global" | "interactive_india">("interactive_global");
   const [loading, setLoading] = useState(true);
   const [ticking, setTicking] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(true);
@@ -408,8 +408,6 @@ export default function DashboardPage() {
                 <h2 style={{ margin: 0, fontSize: 17 }}>Multi-Modal Supply Chain Maps (Sea / Rail / Road + Indian-Standard Boundary)</h2>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   {[
-                    { k: "global", l: "Global Static Map" },
-                    { k: "india", l: "India Local Map" },
                     { k: "interactive_global", l: "Interactive Globe (Hover)" },
                     { k: "interactive_india", l: "Interactive India (Hover)" },
                   ].map((b) => (
@@ -432,12 +430,6 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              {mapView === "global" && (
-                <img src="/maps/phase2_map_global.png" alt="Global Steel Supply Chain Map" style={{ width: "100%", borderRadius: 8, border: "1px solid #334155" }} />
-              )}
-              {mapView === "india" && (
-                <img src="/maps/phase2_map_local_india.png" alt="India Local Steel Supply Chain Map" style={{ width: "100%", maxWidth: 820, display: "block", margin: "0 auto", borderRadius: 8, border: "1px solid #334155" }} />
-              )}
               {mapView === "interactive_global" && (
                 <iframe src="/maps/phase2_interactive_world_map.html" title="Interactive Global Supply Chain Map" style={{ width: "100%", height: 640, border: "1px solid #334155", borderRadius: 8, background: "#fff" }} />
               )}
